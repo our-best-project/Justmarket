@@ -26,7 +26,7 @@ CREATE TABLE events (
     industries            JSONB,                     -- ["半導體業"]（LLM 段補：純產業消息由 LLM 判、個股消息由成員個股查 tickers.industry 帶出）
 
     -- ========== 向量化段（填寫模組：向量化） ==========
-    embedding             VECTOR(1024),              -- BGE-M3 1024 維，僅去重用、不外露
+    embedding             VECTOR(1024),              -- multilingual-e5-large 1024 維，僅去重用、不外露
 
     -- ========== LLM 段（填寫模組：LLM） ==========
     title                 TEXT,                      -- 事件標題（LLM 改寫版）
@@ -82,7 +82,7 @@ CREATE INDEX ix_events_occurred_at ON events (occurred_at_iso DESC);
 
 COMMENT ON TABLE  events                     IS '事件主表，前端主角，各模組逐步補齊';
 COMMENT ON COLUMN events.event_id            IS '事件主鍵 evt_日期_代號_序號';
-COMMENT ON COLUMN events.embedding           IS 'BGE-M3 1024 維向量，僅去重用、不外露';
+COMMENT ON COLUMN events.embedding           IS 'multilingual-e5-large 1024 維向量，僅去重用、不外露';
 COMMENT ON COLUMN events.occurred_at_iso     IS '事件發生時間，列表排序用此欄';
 COMMENT ON COLUMN events.status              IS '消息確認度（勿與 verify_state 混淆）';
 COMMENT ON COLUMN events.verify_state        IS '市場驗證狀態（勿與 status 混淆）';

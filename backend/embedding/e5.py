@@ -1,9 +1,16 @@
-"""BGE-M3 向量化：標題(+前段內文) → 1024 維向量（本地、開源）。
+"""multilingual-e5-large 向量化：標題(+前段內文) → 1024 維向量（本地、開源）。
 
-定案參數（依 T07 experiments 結論，寫死不隨手改）：
-  - 模型：BAAI/bge-m3（本地開源，中英跨語言，1024 維）
-  - 前處理：標題 + 內文前 500 字（MAX_CHARS=500），normalize_embeddings=True
+替換說明：原模型 BAAI/bge-m3 為中國機構（BAAI）產出，競賽規範禁止使用，
+已於 replace-bge-m3 分支改為 intfloat/multilingual-e5-large（Microsoft 系列，1024 維，
+欄位維度不變，無需改 schema；但向量空間不同，須全量重新向量化，且聚類門檻需重新校準）。
+
+定案參數：
+  - 模型：intfloat/multilingual-e5-large（多語言，中英跨語言，1024 維）
+  - 前處理：PASSAGE_PREFIX + 標題 + 內文前 500 字（MAX_CHARS=500），normalize_embeddings=True
   - 去重：先依 newsId 移除完全重複紀錄
+  - e5 前綴說明：e5 系列模型必須加前綴。新聞本文屬於「文件」→ 使用 "passage: "；
+    搜尋查詢才使用 "query: "。對稱型任務（聚類、相似度）e5 model card 建議也可用 "query: "，
+    因此 Stage 3 會以 golden set 比較兩種前綴後再定案。
 
 資料來源：
   - db（預設）：查 articles WHERE status='pending'，成功後推進 'vectorized'
@@ -13,9 +20,9 @@
 （聚類階段的產物在 clustering_Timyo/out/，各模組各自管自己的輸出。）
 
 用法：
-  python -m backend.embedding.bge_m3 --limit 50
-  python -m backend.embedding.bge_m3 --device auto
-  python -m backend.embedding.bge_m3 --source json
+  python -m backend.embedding.e5 --limit 50
+  python -m backend.embedding.e5 --device auto
+  python -m backend.embedding.e5 --source json
 """
 import argparse
 import json
@@ -41,8 +48,13 @@ _ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 DATA = os.path.join(_ROOT, "data", "cnyes_news_2026.json")
 OUT_DIR = os.path.join(HERE, "out")   # 本階段產物：向量快取 + 中繼資料（聚類產物見 clustering/out）
 
-MODEL_NAME = "BAAI/bge-m3"   # 定案模型，1024 維
+MODEL_NAME = "intfloat/multilingual-e5-large"   # 定案模型，1024 維（取代 BAAI/bge-m3）
+# 固定權重版本：全量重算（雲端 GPU）與每小時增量用同一份權重，向量才不會混版
+MODEL_REVISION = "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3"
+MAX_SEQ_LENGTH = 512
 MAX_CHARS = 500              # 內文截斷字元數（前段通常即重點；CPU 上大幅加速）
+PASSAGE_PREFIX = "passage: "  # 新聞文件（入庫向量）使用
+QUERY_PREFIX = "query: "      # 查詢用；Stage 3 會以 golden set 比較是否也用於聚類
 
 
 # ─────────────────────────────────────────────────────────────
@@ -103,15 +115,18 @@ def fetch_pending_articles(path: str = DATA) -> list[dict]:
 
 
 def build_text(rec: dict) -> str:
-    """前處理：標題 + 內文前 500 字（定案 MAX_CHARS）。"""
+    """前處理：PASSAGE_PREFIX + 標題 + 內文前 500 字（定案 MAX_CHARS）。
+
+    e5 需要前綴；新聞本文是文件，使用 "passage: "。
+    """
     title = (rec.get("title") or "").strip()
     content = (rec.get("content") or "").strip()
     # 標題全文 + 內文前 MAX_CHARS 字（定案：內文前段即重點）
-    return title + "\n" + content[:MAX_CHARS]
+    return PASSAGE_PREFIX + title + "\n" + content[:MAX_CHARS]
 
 
 # ─────────────────────────────────────────────────────────────
-# 2. 向量化（定案：BGE-M3，1024 維，正規化）
+# 2. 向量化（定案：multilingual-e5-large，1024 維，正規化）
 # ─────────────────────────────────────────────────────────────
 def _resolve_device(requested: str | None = None) -> str:
     """auto 會優先使用 CUDA；明確要求 cuda 卻不可用時 fail fast。"""
@@ -138,7 +153,8 @@ def embed_articles(
 
     resolved_device = _resolve_device(device)
     t0 = time.time()
-    model = SentenceTransformer(MODEL_NAME, device=resolved_device)
+    model = SentenceTransformer(MODEL_NAME, device=resolved_device, revision=MODEL_REVISION)
+    model.max_seq_length = MAX_SEQ_LENGTH
     get_dim = getattr(model, "get_embedding_dimension", None) or model.get_sentence_embedding_dimension
     print(
         f"[model] 載入 {MODEL_NAME}  device={resolved_device} "

@@ -23,8 +23,8 @@ from itertools import combinations
 import numpy as np
 
 from backend.clustering.dedup import assemble_events, classify_periodic
-from backend.embedding.bge_m3 import OUT_DIR as EMB_OUT
-from backend.embedding.bge_m3 import fetch_pending_articles
+from backend.embedding.e5 import OUT_DIR as EMB_OUT
+from backend.embedding.e5 import fetch_pending_articles
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")

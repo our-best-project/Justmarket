@@ -13,7 +13,7 @@ status 交接棒：
     python -m backend.pipeline                    # DB 模式，沿用向量快取
     python -m backend.pipeline --offline          # 離線檔案版
     python -m backend.pipeline --llm-limit 5      # DB 模式但 LLM 只處理 5 個事件（試跑省額度）
-    python -m backend.pipeline --reembed          # 連向量化一起重跑（BGE-M3，CPU 約 40 分鐘）
+    python -m backend.pipeline --reembed          # 連向量化一起重跑（multilingual-e5-large，CPU 約 40 分鐘）
 """
 import argparse
 import json
@@ -25,15 +25,15 @@ import numpy as np
 
 from backend.clustering import OUT_DIR as CLU_OUT
 from backend.clustering.dedup import assemble_events
-from backend.embedding.bge_m3 import (
+from backend.embedding.e5 import (
     OUT_DIR as EMB_OUT,
 )
-from backend.embedding.bge_m3 import (
+from backend.embedding.e5 import (
     build_text,
     embed_articles,
     fetch_pending_articles,
 )
-from backend.embedding.bge_m3 import (
+from backend.embedding.e5 import (
     save as save_embeddings,
 )
 
@@ -116,7 +116,7 @@ def stage_embedding_db() -> tuple[list[dict], np.ndarray]:
     npy_path = os.path.join(EMB_OUT, "embeddings.npy")
     meta_path = os.path.join(EMB_OUT, "meta.jsonl")
     if not (os.path.exists(npy_path) and os.path.exists(meta_path)):
-        raise SystemExit("找不到向量快取，請先跑：python -m backend.embedding.bge_m3")
+        raise SystemExit("找不到向量快取，請先跑：python -m backend.embedding.e5")
 
     vectors = np.load(npy_path)
     with open(meta_path, encoding="utf-8") as f:
@@ -141,7 +141,7 @@ def stage_embedding_db() -> tuple[list[dict], np.ndarray]:
         articles.append(_to_article(dict(rec)))
         keep_rows.append(i)
 
-    # 舊版 bge_m3 在 DB 模式搭配 --limit 時，會把正式交接批次誤寫到
+    # 舊版 BGE-M3 模組在 DB 模式搭配 --limit 時，會把正式交接批次誤寫到
     # out_subset。正式快取完全對不到時，接回該批向量，避免重新跑模型。
     if not articles:
         subset_npy = os.path.join(EMB_OUT + "_subset", "embeddings.npy")
@@ -173,7 +173,7 @@ def stage_embedding_db() -> tuple[list[dict], np.ndarray]:
 
 
 # ─────────────────────────────────────────────────────────────
-# ② 向量化（embedding_Timyo/bge_m3）
+# ② 向量化（embedding_Timyo/e5）
 # ─────────────────────────────────────────────────────────────
 def stage_embedding(reembed: bool, batch: int) -> tuple[list[dict], np.ndarray]:
     """回傳 (articles, vectors)，逐列對應。預設沿用向量快取，不重算。"""
@@ -211,7 +211,7 @@ def stage_embedding(reembed: bool, batch: int) -> tuple[list[dict], np.ndarray]:
             return articles, vectors
         print(f"[② embedding] 快取與資料不一致（meta {len(meta)} vs 向量 {len(vectors)}），改為重算")
 
-    print(f"[② embedding] 向量化 {len(raw)} 篇（BGE-M3，CPU 需時較長）...")
+    print(f"[② embedding] 向量化 {len(raw)} 篇（multilingual-e5-large，CPU 需時較長）...")
     vectors = embed_articles([build_text(r) for r in raw], batch_size=batch)
     save_embeddings(vectors, raw)                        # 更新 embeddings.npy + meta.jsonl
     return [_to_article(r, fallback_id=f"noid_{i}") for i, r in enumerate(raw)], vectors
@@ -540,7 +540,7 @@ def main() -> None:
         want = all_stages
 
     # 篩選層關卡 1：pending 先擋週期性/過短，省掉它們的 embedding 成本。
-    # 放在 embedding 之前；bge_m3 只會處理存活的 pending。
+    # 放在 embedding 之前；e5 只會處理存活的 pending。
     if "embedding" in want and not args.no_prescreen:
         from backend.db.session import get_conn
         from backend.scoring.prescreen import apply_prescreen_pending

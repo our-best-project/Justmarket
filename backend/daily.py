@@ -1,6 +1,6 @@
 """每日管線調度器：步驟清單活在版控裡，殼腳本再也不能漏步驟。
 
-【為什麼需要】run_daily.sh 曾漏掉向量化步驟（bge_m3）——殼腳本的步驟清單
+【為什麼需要】run_daily.sh 曾漏掉向量化步驟（e5）——殼腳本的步驟清單
 沒有版控審查、沒有測試守護，VM 上的副本與 repo 漂移了也沒人發現，結果
 ②③ 每輪空轉、pending 無限堆積（2026-08-11 事故）。
 把「跑哪些步驟、什麼順序」收進這裡：tests/test_daily_steps.py 直接斷言
@@ -24,7 +24,7 @@ import time
 # ⚠️ 改這張表請同步看 tests/test_daily_steps.py 的守護測試
 STEPS: list[tuple[str, list[str]]] = [
     ("① 爬蟲（8 來源增量）",   ["-m", "backend.ingestion", "--all"]),
-    ("② 向量化（pending→vectorized）", ["-m", "backend.embedding.bge_m3"]),
+    ("② 向量化（pending→vectorized）", ["-m", "backend.embedding.e5"]),
     ("③ 分群（vectorized→clustered）", ["-m", "backend.pipeline", "--stages", "embedding,clustering"]),
     ("④ 籌碼（FinMind 需求驅動＋假零仲裁）", ["-m", "backend.finmind.daily_batch", "--demand-only"]),
     ("④b 大盤指數（8 國日線）", ["-m", "backend.market_index.daily_batch"]),

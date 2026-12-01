@@ -43,7 +43,7 @@ def run_news_pipeline() -> None:
         [
             sys.executable,
             "-m",
-            "backend.embedding.bge_m3",
+            "backend.embedding.e5",
             "--source",
             "db",
             "--device",

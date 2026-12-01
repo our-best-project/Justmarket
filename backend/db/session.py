@@ -56,7 +56,7 @@ def get_conn():
 #
 # 【為什麼另開函式，而不是改造 get_conn()】
 # session.py 被 6 個非 API 模組 import：run.py、ingestion.py、
-# crawler_Arku/mops_crawler.py、embedding_Timyo/bge_m3.py、
+# crawler_Arku/mops_crawler.py、backend/embedding/e5.py、
 # market_index/daily_batch.py、orchestration/flows.py。改造 get_conn() 會改變
 # 那些程式的行為（連線改為來自池、離開 with 是歸還而非關閉）。這裡只做加法：
 # 上面三個函式一行都沒動。

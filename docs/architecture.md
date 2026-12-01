@@ -27,7 +27,7 @@ crawler/（Scrapy）
    ▼
 ingestion      驗證契約、標 related_tickers、冪等寫入   → articles.status = pending
    ▼
-embedding      標題(+前段) → BGE-M3 1024 維             → vectorized
+embedding      標題(+前段) → multilingual-e5-large 1024 維             → vectorized
    ▼
 clustering     Agglomerative(average) + 日期/ticker 雙閘門 → clustered，並產生 events
    ▼

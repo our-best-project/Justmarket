@@ -1,13 +1,13 @@
 """去重聚類：週期性過濾 + Agglomerative(average) + 日期/ticker 雙閘門（SD §2.2 / T23 實測定案）。
 
 本模組只負責「聚類」這一階段：輸入已向量化的文章（id + 標題 + 1024 維向量），
-輸出事件分群結果。向量化由 embedding_Timyo/bge_m3.py 負責，這裡不載模型、
+輸出事件分群結果。向量化由 backend/embedding/e5.py 負責，這裡不載模型、
 不碰 DB，方便單獨測試與重跑（run.py 調度時把兩階段串起來）。
 
 定案方法（依 T23 golden set 實測，REPORT §3；induced F1=0.914）：
   1. 週期性過濾：先把每日/每周固定產出的欄目（〈台幣〉日報、籌碼日報、營收速報、
      盤勢評論…）濾掉，否則這些高度相似的欄目會把真事件洗版。
-  2. Agglomerative 聚類（average linkage，cosine 距離 < 0.35）：合併需「與整群
+  2. Agglomerative 聚類（average linkage，cosine 距離 < AGGLO_DISTANCE_THRESHOLD，e5 為 0.09）：合併需「與整群
      平均相似」，治連通分量的傳遞鏈接（A像B、B像C ≠ A像C）。
   3. 日期閘門：群內相鄰成員日期差 > 3 天即拆——治逐月業績/兩季法說跨期誤合。
   4. ticker 主題閘門：事件主題＝成員代號「交集」，交集為空不合併（全員無代號者
@@ -41,7 +41,11 @@ import numpy as np
 # ─────────────────────────────────────────────────────────────
 # 定案參數
 # ─────────────────────────────────────────────────────────────
-AGGLO_DISTANCE_THRESHOLD = 0.35  # average-linkage cosine 距離閾值（=相似度 0.65；REPORT §1.2：平原 0.34–0.36 皆穩）
+# 2026-12-01 換模型（BAAI/bge-m3 → intfloat/multilingual-e5-large）後重新校準：e5 的相似度分布集中
+# （golden 同事件配對距離中位數 0.078、不同事件 p05 0.082），沿用 BGE 的 0.35 會讓語料幾乎全併到日期閘門下限。
+# 依據（scripts/tune_threshold.py + 人工抽檢）：0.09 時 golden induced precision=1.000、語料 3160 事件
+# （BGE 0.35 時 3083）；0.10 起開始出現同主題不同事件的誤合，0.13 以上明顯誤合。舊值 0.35（BGE-M3）。
+AGGLO_DISTANCE_THRESHOLD = 0.09  # average-linkage cosine 距離閾值（=相似度 0.91；e5 專用，換模型必須重調）
 DATE_GATE_DAYS = 3               # 日期閘門：群內相鄰成員日期差 > 3 天即拆（REPORT §1.2：gap 3–5 皆穩）
 DATE_SPAN_CAP_DAYS = 7           # 總跨度上限：相鄰差擋不住「天天出刊」的連續欄目（相鄰永遠 1 天，
                                  # 鏈式延伸永不觸發），首尾差超過即另起新段（2026-08-02 實測補上）
@@ -224,7 +228,7 @@ def cluster_agglomerative(
 
     合併需「與整群平均距離 < 閾值」——連通分量(single linkage)只要跟任一
     成員像就整串鏈進來，全量資料會滾成巨群；average linkage 治此病，
-    且距離閾值 0.35 = 相似度 0.65，保留初版閾值的可解釋性。
+    距離閾值見 AGGLO_DISTANCE_THRESHOLD（e5 為 0.09 = 相似度 0.91；BGE 時期為 0.35）。
     """
     from sklearn.cluster import AgglomerativeClustering
 
@@ -421,12 +425,12 @@ def cluster_into_events(
 
     Args:
         article_ids: 文章 id，順序需與 vectors 逐列對應。
-        vectors: 形狀 (N, 1024) 的向量陣列（BGE-M3 產出，已正規化亦可）。
+        vectors: 形狀 (N, 1024) 的向量陣列（multilingual-e5-large 產出，已正規化亦可）。
         titles: 各篇標題；提供才能做週期性過濾。
         dates: 各篇日期（字串或 date/datetime，入口統一正規化），供週期偵測與日期閘門。
         tickers: 各篇代號集合（與 ids 逐列對應）；None 時跳過 ticker 閘門。
         exclude_periodic: 是否先濾掉週期性欄目（需 titles）。定案為 True。
-        distance_threshold: average-linkage cosine 距離閾值（定案 0.35）。
+        distance_threshold: average-linkage cosine 距離閾值（預設 AGGLO_DISTANCE_THRESHOLD）。
         date_gate_days: 日期閘門天數（定案 3）；None 時跳過日期閘門。
 
     Returns:
@@ -647,7 +651,7 @@ def assemble_events(
 #   (1) 週期性分類規則（純字串）
 #   (2) Agglomerative 對手工向量的聚類
 #   (3) 事件物件組裝（has_unique_detail / event_id / members）
-# 端到端（含 BGE-M3）驗證請跑 embedding_Timyo/dedup_experiment.py。
+# 端到端（含 multilingual-e5-large）驗證請跑 embedding_Timyo/dedup_experiment.py。
 # ─────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     # (1) 週期性分類

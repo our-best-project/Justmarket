@@ -30,8 +30,8 @@ worker = [
     "prefect==3.8.0",        # orchestration/：三條每日 flow + self-hosted UI。Server 與 runner 必須同版
     "sqlalchemy",            # llm/summarize.py 寫回 events
     "torch>=2.12",           # 明寫是為了讓 tool.uv.sources 能把它導向 CUDA index
-    "sentence-transformers", # embedding/bge_m3.py 載 BAAI/bge-m3（1024 維）
-    "numpy",                 # bge_m3.py 向量運算與 npy 快取、clustering/dedup.py
+    "sentence-transformers", # embedding/e5.py 載 intfloat/multilingual-e5-large（1024 維）
+    "numpy",                 # e5.py 向量運算與 npy 快取、clustering/dedup.py
     "scikit-learn>=1.3",     # dedup.py 的 Agglomerative(average)；下限是為了 HDBSCAN 對照組（1.3 才進 sklearn.cluster）
     "google-auth",           # llm/client.py 的 Vertex 主路徑；沒裝會默默退回 gcloud CLI
 ]
@@ -83,7 +83,7 @@ url = "https://download.pytorch.org/whl/cu126"
 explicit = true
 
 [tool.uv.sources]
-# 只有 Windows 本機開發走 CUDA index（RTX 4060 跑 BGE-M3）。
+# 只有 Windows 本機開發走 CUDA index（RTX 4060 跑 multilingual-e5-large）。
 # Linux 容器維持 PyPI wheel —— 這是目前 worker 映像檔的既有行為，不要因為換 uv 就悄悄改掉。
 torch = [{ index = "pytorch-cu126", marker = "sys_platform == 'win32'" }]
 

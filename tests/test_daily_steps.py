@@ -1,6 +1,6 @@
 """每日管線步驟清單的守護測試——針對真實事故寫的回歸。
 
-2026-08-11 事故：run_daily.sh 漏掉向量化步驟（bge_m3），②③ 每輪空轉、
+2026-08-11 事故：run_daily.sh 漏掉向量化步驟（e5），②③ 每輪空轉、
 pending 無限堆積至 3,000+，而每輪 log 照樣印「管線結束」。
 步驟清單移進 backend/daily.py 後，本測試斷言它的完整性與順序——
 再有人（包括未來的自己）動掉一步，這裡先紅。
@@ -16,7 +16,7 @@ def test_all_stages_present():
     """五段管線＋指數＋健檢，一個都不能少。"""
     required = [
         "backend.ingestion",
-        "backend.embedding.bge_m3",       # ← 事故主角：真正的向量化
+        "backend.embedding.e5",       # ← 事故主角：真正的向量化
         "backend.pipeline",                          # 分群
         "backend.finmind.daily_batch",
         "backend.market_index.daily_batch",
@@ -27,8 +27,8 @@ def test_all_stages_present():
 
 
 def test_vectorize_before_clustering():
-    """bge_m3（產生 vectorized）必須在分群之前——顛倒＝分群永遠空轉。"""
-    assert MODULES.index("backend.embedding.bge_m3") < MODULES.index("backend.pipeline")
+    """e5（產生 vectorized）必須在分群之前——顛倒＝分群永遠空轉。"""
+    assert MODULES.index("backend.embedding.e5") < MODULES.index("backend.pipeline")
 
 
 def test_health_check_is_last():

@@ -3,7 +3,7 @@
 """橋 2：凍結新聞樣本 → articles 表（status='pending'）。
 
 【為什麼需要這支】管線第一棒斷了：crawler_Arku 只會產 JSON（Anue.py），
-沒有任何 production 程式會 INSERT INTO articles。下游 bge_m3.py 本該讀
+沒有任何 production 程式會 INSERT INTO articles。下游 e5.py 本該讀
 articles WHERE status='pending'，但它目前直接讀 JSON 檔。
 這支暫時代勞「爬蟲寫進 DB」那一步，讓管線後半段有東西可吃。
 

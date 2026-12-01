@@ -64,7 +64,7 @@ cd frontend && npm run check
 
 ```
 爬蟲 ──→ ingestion ──→ embedding ──→ clustering ──→ llm ──→ scoring
-crawler/   驗證＋標    BGE-M3        去重成事件      摘要    ★重要性
+crawler/   驗證＋標    multilingual-e5-large        去重成事件      摘要    ★重要性
 （Scrapy） ticker      1024 維                       分類    市場驗證分數
                                                               │
                               frontend/  ←──  api（只讀 FastAPI）  ←┘

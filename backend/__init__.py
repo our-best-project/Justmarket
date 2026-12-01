@@ -18,7 +18,7 @@
 | `core` | 設定載入、進程內 TTL 快取 | 業務邏輯 |
 | `db` | 連線與連線池 | SQL 語句（各模組自帶） |
 | `ingestion` | 執行 Scrapy、驗證、標 ticker、冪等寫入 articles | 抓網頁本身（那是 crawler/） |
-| `embedding` | 標題+前段 → BGE-M3 1024 維 | 相似度判斷 |
+| `embedding` | 標題+前段 → multilingual-e5-large 1024 維 | 相似度判斷 |
 | `clustering` | 向量 → 事件（去重聚類） | 事件內容生成 |
 | `llm` | 摘要、九類分類、方向、status | 分數 |
 | `scoring` | 重要性 ★1–5、市場驗證 0–100 | 買賣建議（本系統一律不給） |

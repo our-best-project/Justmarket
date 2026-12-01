@@ -22,7 +22,7 @@ COMMANDS: dict[str, tuple[str, str, str]] = {
     "daily":        ("backend.daily",                 "main",    "跑完整一輪每日管線（① 爬蟲 →⑥ 健康記分板）"),
     "pipeline":     ("backend.pipeline",              "main",    "跑指定管線段：--stages embedding,clustering,llm,scoring"),
     "ingest":       ("backend.ingestion",             "main",    "執行核准的 Scrapy 爬蟲並冪等寫入 articles"),
-    "embed":        ("backend.embedding.bge_m3",      "main",    "向量化 pending 文章（BGE-M3，1024 維）"),
+    "embed":        ("backend.embedding.e5",      "main",    "向量化 pending 文章（multilingual-e5-large，1024 維）"),
     "finmind":      ("backend.finmind.daily_batch",   "main",    "FinMind 籌碼每日批次"),
     "market-index": ("backend.market_index.daily_batch", "main", "八國大盤指數日線批次"),
     "health":       ("backend.pipeline_health",       "main",    "管線健康記分板（空轉會被抓出來）"),

@@ -83,7 +83,7 @@ def test_pool_keeps_dict_row_factory(fake_pool):
 def test_existing_names_are_untouched():
     """守住承諾：非 API 模組 import 的兩個名字不得改變。
 
-    （pipeline / ingestion / crawler_legacy.mops_crawler / embedding.bge_m3 /
+    （pipeline / ingestion / crawler_legacy.mops_crawler / embedding.e5 /
       market_index.daily_batch / orchestration.flows）
 
     第三個名字 `_load_dotenv` 曾在本檔，2026-08-08 收斂到 core/config 後移除；
