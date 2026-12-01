@@ -298,7 +298,7 @@ def t_escalate_writes_dead_letter_without_blocking():
         "source_prefix": "retrylimitex",
         "run_id": "test-retrylimit-0001",
         "retry_count": 3,
-        "kimi_used": True,
+        "final_repair_used": True,
         "error_signature_history": ["http_403", "json_path_wrong", "http_403"],
         "diagnosis": {"error_signature": "http_403", "failure_type": "transport_blocked"},
         "topic_result": {"status": "ok"},
@@ -326,7 +326,7 @@ def t_escalate_writes_dead_letter_without_blocking():
             and elapsed < 2.0  # 非阻塞：不應卡在 interrupt() 等待 resume
             and required_keys <= set(record)
             and record["tried"]["retry_count"] == 3
-            and record["tried"]["kimi_used"] is True
+            and record["tried"]["final_repair_used"] is True
             and record["failure_class"] == "repair_exhausted"
         )
     finally:

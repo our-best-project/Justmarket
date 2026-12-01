@@ -19,7 +19,7 @@ def _artifact(*, ready=True):
             "schema_version": topic_gate.ARTIFACT_SCHEMA,
             "taxonomy_version": topic_gate.TAXONOMY_VERSION,
             "feature_version": topic_gate.FEATURE_VERSION,
-            "embedding_model": "_fake_bge",
+            "embedding_model": "_fake_embedding",
             "embedding_dimension": 2,
             "labels": list(topic_gate.LABELS),
             "classifiers": {

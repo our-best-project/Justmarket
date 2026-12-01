@@ -83,7 +83,7 @@ def prepare_request(state: SpiderForgeState) -> dict:
         "max_retries": max(0, min(2, requested_retries)),
         "retry_count": 0,
         "error_signature_history": [],
-        "kimi_used": False,
+        "final_repair_used": False,
         "status": "request_ready",
     }
 

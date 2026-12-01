@@ -20,7 +20,7 @@ from .stages.probe import prepare_request, recon
 from .stages.repair import (
     diagnose_failure,
     repair_code,
-    repair_code_kimi,
+    repair_code_final,
 )
 from .stages.sandbox import sandbox_test
 from .stages.triage import feasibility_triage
@@ -85,14 +85,14 @@ def route_after_diagnose(state: SpiderForgeState) -> str:
     if failure_class == "provider_failure":
         if state.get("provider_retry_count", 0) > _PROVIDER_RETRY_MAX:
             return "escalate_human"
-        return "repair_code_kimi" if state.get("kimi_used") else "repair_code"
+        return "repair_code_final" if state.get("final_repair_used") else "repair_code"
 
     retry = state.get("retry_count", 0)
     max_retries = state.get("max_retries", 2)
     if retry > max_retries:
         return "escalate_human"
     if retry >= 2:
-        return "repair_code_kimi"
+        return "repair_code_final"
     return "repair_code"
 
 
@@ -115,7 +115,7 @@ def build_pipeline(checkpointer=None):
         ("topic_gate", apply_topic_gate),
         ("diagnose_failure", diagnose_failure),
         ("repair_code", repair_code),
-        ("repair_code_kimi", repair_code_kimi),
+        ("repair_code_final", repair_code_final),
         ("persist_spider", persist_spider),
         ("escalate_human", escalate_human),
     ]:
@@ -161,10 +161,10 @@ def build_pipeline(checkpointer=None):
     builder.add_conditional_edges(
         "diagnose_failure",
         route_after_diagnose,
-        ["repair_code", "repair_code_kimi", "escalate_human"],
+        ["repair_code", "repair_code_final", "escalate_human"],
     )
     builder.add_edge("repair_code", "generation_preflight")
-    builder.add_edge("repair_code_kimi", "generation_preflight")
+    builder.add_edge("repair_code_final", "generation_preflight")
     builder.add_edge("persist_spider", END)
     builder.add_edge("escalate_human", END)
     return builder.compile(checkpointer=checkpointer or MemorySaver())
@@ -187,7 +187,7 @@ def forge_spider(
         "max_retries": max_retries,
         "retry_count": 0,
         "error_signature_history": [],
-        "kimi_used": False,
+        "final_repair_used": False,
     }
     config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 60}
     return dict(build_pipeline().invoke(initial_state, config=config))

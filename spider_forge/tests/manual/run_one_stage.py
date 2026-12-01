@@ -21,7 +21,7 @@ from ...stages.generate import (
     strategy_decision,
 )
 from ...stages.probe import prepare_request, recon
-from ...stages.repair import repair_code, repair_code_kimi
+from ...stages.repair import repair_code, repair_code_final
 from ...stages.triage import feasibility_triage
 
 Stage = Callable[[dict], dict]
@@ -35,7 +35,7 @@ STAGES: dict[str, Stage] = {
     "preflight": preflight_generated_code,
     "fixture": fixture_test,
     "repair": repair_code,
-    "repair_kimi": repair_code_kimi,
+    "repair_final": repair_code_final,
 }
 
 
@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--candidate 只可搭配 preflight 或 fixture")
         state["spider_code"] = args.candidate.read_text(encoding="utf-8")
     update = STAGES[args.stage](state)
-    if args.stage in {"generate", "repair", "repair_kimi"}:
+    if args.stage in {"generate", "repair", "repair_final"}:
         update["generation_usage"] = drain_usage()
     merged = {**state, **update}
     args.output.parent.mkdir(parents=True, exist_ok=True)

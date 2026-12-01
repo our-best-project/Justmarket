@@ -215,7 +215,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     train.add_argument("gold_jsonl", type=Path)
     train.add_argument("--output", default="candidate.json")
-    train.add_argument("--model", default="BAAI/bge-m3")
+    train.add_argument(
+        "--model",
+        default="intfloat/multilingual-e5-large",
+        help="sentence-transformers 模型；e5 系列會自動加 query: 前綴",
+    )
     train.add_argument("--min-precision", type=float, default=0.95)
     train.add_argument("--min-npv", type=float, default=0.95)
     train.add_argument("--min-calibration-count", type=int, default=10)

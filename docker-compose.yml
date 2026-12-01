@@ -163,7 +163,11 @@ services:
       SPIDERFORGE_CRAWLER_RUNTIME: docker
       SPIDERFORGE_CRAWLER_IMAGE: justmarket-crawler:local
       OLLAMA_HOST: ${SPIDERFORGE_OLLAMA_HOST:-http://host.docker.internal:11434}
-      SPIDERFORGE_JUDGE_MODEL: ${SPIDERFORGE_JUDGE_MODEL:-qwen2.5:7b-instruct}
+      SPIDERFORGE_JUDGE_PROVIDER: ${SPIDERFORGE_JUDGE_PROVIDER:-ollama}
+      SPIDERFORGE_JUDGE_MODEL: ${SPIDERFORGE_JUDGE_MODEL:-gemma3:4b}
+      SPIDERFORGE_JUDGE_GEMINI_MODEL: ${SPIDERFORGE_JUDGE_GEMINI_MODEL:-gemini-3.5-flash-lite}
+      SPIDERFORGE_CODER_MODEL: ${SPIDERFORGE_CODER_MODEL:-gemini-3.5-flash}
+      SPIDERFORGE_FINAL_CODER_MODEL: ${SPIDERFORGE_FINAL_CODER_MODEL:-gemini-3.8-flash}
     volumes:
       - ./runtime/spider_forge:/data/spider_forge
       - /var/run/docker.sock:/var/run/docker.sock

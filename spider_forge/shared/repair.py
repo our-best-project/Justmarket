@@ -361,12 +361,12 @@ def repair_code(state: SpiderForgeState) -> dict:
     }
 
 
-def repair_code_kimi(state: SpiderForgeState) -> dict:
+def repair_code_final(state: SpiderForgeState) -> dict:
     code, error = _safe_generate(_repair_prompt(state), FINAL_REPAIR_PROVIDER)
     return {
         "spider_code": code or state.get("spider_code", ""),
         "generation_error": error,
-        "kimi_used": True,
+        "final_repair_used": True,
         "status": "testing",
     }
 

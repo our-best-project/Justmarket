@@ -53,7 +53,7 @@ def escalate_human(state: SpiderForgeState) -> dict:
     tried = {
         "strategy": state.get("strategy"),
         "retry_count": state.get("retry_count", 0),
-        "kimi_used": state.get("kimi_used", False),
+        "final_repair_used": state.get("final_repair_used", False),
         "error_signature_history": state.get("error_signature_history", []),
         "diagnosis": state.get("diagnosis"),
         "topic_result": topic,

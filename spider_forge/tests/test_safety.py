@@ -17,15 +17,15 @@ from spider_forge.shared.sandbox import sandbox_env
 
 batch_module = importlib.import_module("spider_forge.runs.batch")
 
-_SECRET_KEYS = ("DATABASE_URL", "DEEPSEEK_API", "KIMI_API", "OLLAMA_HOST",
-                "LLM_API_KEY", "POSTGRES_PASSWORD", "FINMIND_TOKEN")
+_SECRET_KEYS = ("DATABASE_URL", "LLM_API_KEY", "OLLAMA_HOST",
+                "POSTGRES_PASSWORD", "FINMIND_TOKEN")
 
 
 def t_sandbox_does_not_inherit_secrets():
     # 先確保這些 secret 真的在本進程環境裡（否則測試無效）
     os.environ.setdefault("DATABASE_URL", "postgresql://u:p@h/db")
-    os.environ.setdefault("DEEPSEEK_API", "sk-deepseek-should-not-leak")
-    os.environ.setdefault("KIMI_API", "sk-kimi-should-not-leak")
+    os.environ.setdefault("LLM_API_KEY", "fake-gemini-key-should-not-leak")
+    os.environ.setdefault("OLLAMA_HOST", "http://localhost:11434")
 
     env = sandbox_env(["news.cnyes.com", "api.cnyes.com"])
     leaked = [k for k in _SECRET_KEYS if k in env]
@@ -41,7 +41,7 @@ def t_sandbox_does_not_inherit_secrets():
 
 def t_usage_drain_reset_semantics():
     coder_client.drain_usage()  # 清乾淨
-    coder_client._USAGE.append({"provider": "deepseek", "prompt_tokens": 10, "completion_tokens": 5})
+    coder_client._USAGE.append({"provider": "gemini", "prompt_tokens": 10, "completion_tokens": 5})
     first = coder_client.drain_usage()
     second = coder_client.drain_usage()
     ok = len(first) == 1 and second == []
@@ -109,10 +109,10 @@ def t_docker_candidate_uses_stdin_readonly_tmpfs_and_streams_output():
 def t_usage_no_cross_site_bleed():
     # 模擬 run_site 每站開始 drain 的效果：A 站殘留不應算到 B 站
     coder_client.drain_usage()
-    coder_client._USAGE.append({"provider": "deepseek", "prompt_tokens": 100, "completion_tokens": 50})
+    coder_client._USAGE.append({"provider": "gemini", "prompt_tokens": 100, "completion_tokens": 50})
     # A 站殘留；B 站開始前 run_site 會 drain()，不能把殘留算給 B
     coder_client.drain_usage()  # 這是 run_site 入口 drain 的等價
-    coder_client._USAGE.append({"provider": "deepseek", "prompt_tokens": 7, "completion_tokens": 3})
+    coder_client._USAGE.append({"provider": "gemini", "prompt_tokens": 7, "completion_tokens": 3})
     b_usage = coder_client.drain_usage()
     b_tokens = sum(u["prompt_tokens"] + u["completion_tokens"] for u in b_usage)
     ok = b_tokens == 10  # 只有 B 站自己的 10，不含 A 站殘留的 150
@@ -126,7 +126,7 @@ def t_error_run_records_its_own_usage():
     class FailingGraph:
         def stream(self, init, config, stream_mode):
             coder_client._USAGE.append(
-                {"provider": "deepseek", "prompt_tokens": 11, "completion_tokens": 4}
+                {"provider": "gemini", "prompt_tokens": 11, "completion_tokens": 4}
             )
             raise RuntimeError("deliberate graph failure")
             yield  # pragma: no cover

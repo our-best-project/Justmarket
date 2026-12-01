@@ -429,7 +429,7 @@ def t_strategy_rejects_api_without_replayable_article_evidence():
     return ok, f"strategy={result['strategy']} enforced={detail.get('evidence_enforced')}"
 
 
-def t_strategy_prefers_replayable_structured_evidence_over_qwen_guess():
+def t_strategy_prefers_replayable_structured_evidence_over_judge_guess():
     from spider_forge.clients import judge as judge_client
 
     original = judge_client.judge
@@ -752,12 +752,12 @@ def t_two_repairs_then_escalate():
     first = graph.route_after_diagnose({"retry_count": 1, "max_retries": 2})
     second = graph.route_after_diagnose({"retry_count": 2, "max_retries": 2})
     exhausted = graph.route_after_diagnose(
-        {"retry_count": 3, "max_retries": 2, "kimi_used": True}
+        {"retry_count": 3, "max_retries": 2, "final_repair_used": True}
     )
     ok = (single_budget, first, second, exhausted) == (
         "repair_code",
         "repair_code",
-        "repair_code_kimi",
+        "repair_code_final",
         "escalate_human",
     )
     return ok, f"routes={(single_budget, first, second, exhausted)}"
@@ -822,7 +822,7 @@ def t_graph_has_short_loop_topology():
         "validate_output",
         "topic_gate",
         "repair_code",
-        "repair_code_kimi",
+        "repair_code_final",
         "persist_spider",
     }
     removed_dead_nodes = {"generate_api", "generate_axtree", "heuristic_repair"}
@@ -842,7 +842,7 @@ TESTS = [
     t_evidence_pack_discovers_details_and_reuses_browser_api_body,
     t_evidence_uses_browser_dom_when_plain_http_is_blocked,
     t_strategy_rejects_api_without_replayable_article_evidence,
-    t_strategy_prefers_replayable_structured_evidence_over_qwen_guess,
+    t_strategy_prefers_replayable_structured_evidence_over_judge_guess,
     t_strategy_uses_best_matching_feed_and_fetches_full_detail,
     t_strategy_uses_deterministic_html_when_links_prove_only_route,
     t_recon_redacts_secrets_and_counts_article_json,

@@ -406,7 +406,7 @@ def t_repair_functions_use_their_configured_provider_tiers():
         repair.FINAL_REPAIR_PROVIDER = "final-tier"
         repair._safe_generate = fake_generate
         repair.repair_code(state)
-        repair.repair_code_kimi(state)
+        repair.repair_code_final(state)
     finally:
         repair._safe_generate = original_generate
         repair.REPAIR_PROVIDER = original_repair

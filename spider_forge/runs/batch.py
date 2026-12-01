@@ -54,7 +54,7 @@ def run_site(
         "max_retries": max_retries,
         "retry_count": 0,
         "error_signature_history": [],
-        "kimi_used": False,
+        "final_repair_used": False,
     }
     tid = run_id or f"{site.get('source_prefix', 'site')}-{uuid.uuid4().hex[:8]}"
     init["run_id"] = tid  # 候選隔離區用同一 run_id

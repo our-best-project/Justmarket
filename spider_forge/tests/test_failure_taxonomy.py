@@ -42,7 +42,7 @@ def t_provider_failure_does_not_consume_repair_budget():
     try:
         result = graph.diagnose_failure(
             {
-                "generation_error": "kimi read timeout after 300s",
+                "generation_error": "gemini_final read timeout after 600s",
                 "retry_count": 1,
                 "provider_retry_count": 0,
                 "error_signature_history": ["json_path_wrong"],
@@ -67,21 +67,21 @@ def t_provider_failure_does_not_consume_repair_budget():
 
 
 def t_provider_failure_routes_bounded_retry_then_escalate():
-    under_deepseek = graph.route_after_diagnose(
-        {"failure_class": "provider_failure", "provider_retry_count": 1, "kimi_used": False}
+    under_primary = graph.route_after_diagnose(
+        {"failure_class": "provider_failure", "provider_retry_count": 1, "final_repair_used": False}
     )
-    under_kimi = graph.route_after_diagnose(
-        {"failure_class": "provider_failure", "provider_retry_count": 2, "kimi_used": True}
+    under_final = graph.route_after_diagnose(
+        {"failure_class": "provider_failure", "provider_retry_count": 2, "final_repair_used": True}
     )
     over_budget = graph.route_after_diagnose(
-        {"failure_class": "provider_failure", "provider_retry_count": 3, "kimi_used": True}
+        {"failure_class": "provider_failure", "provider_retry_count": 3, "final_repair_used": True}
     )
-    ok = (under_deepseek, under_kimi, over_budget) == (
+    ok = (under_primary, under_final, over_budget) == (
         "repair_code",
-        "repair_code_kimi",
+        "repair_code_final",
         "escalate_human",
     )
-    return ok, f"routes={(under_deepseek, under_kimi, over_budget)}"
+    return ok, f"routes={(under_primary, under_final, over_budget)}"
 
 
 def t_provider_failure_reads_failure_class_from_diagnosis_too():
@@ -90,7 +90,7 @@ def t_provider_failure_reads_failure_class_from_diagnosis_too():
         {
             "diagnosis": {"failure_class": "provider_failure"},
             "provider_retry_count": 0,
-            "kimi_used": False,
+            "final_repair_used": False,
         }
     )
     return route == "repair_code", f"route={route}"
@@ -210,7 +210,7 @@ def t_repairable_default_selector_schema_from_judge():
     ok = (
         result["failure_class"] == "selector_schema"
         and result["retry_count"] == 2
-        and second == "repair_code_kimi"  # retry_count 已到 2 → 換 Kimi
+        and second == "repair_code_final"  # retry_count 已到 2 → 換最後一輪修復模型
     )
     return ok, f"class={result['failure_class']} retry={result['retry_count']} route={second}"
 
@@ -220,9 +220,9 @@ def t_repairable_path_unchanged_when_no_failure_class():
     first = graph.route_after_diagnose({"retry_count": 1, "max_retries": 2})
     second = graph.route_after_diagnose({"retry_count": 2, "max_retries": 2})
     exhausted = graph.route_after_diagnose(
-        {"retry_count": 3, "max_retries": 2, "kimi_used": True}
+        {"retry_count": 3, "max_retries": 2, "final_repair_used": True}
     )
-    ok = (first, second, exhausted) == ("repair_code", "repair_code_kimi", "escalate_human")
+    ok = (first, second, exhausted) == ("repair_code", "repair_code_final", "escalate_human")
     return ok, f"routes={(first, second, exhausted)}"
 
 

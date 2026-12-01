@@ -72,7 +72,7 @@ class SpiderForgeState(TypedDict, total=False):
     provider_retry_count: int   # 供應商逾時/5xx（provider_failure）的累計重試；不計入 retry_count 修復額度（spec v2 §4）
     diagnosis: dict[str, Any]
     error_signature_history: list[str]
-    kimi_used: bool             # 第二輪修復是否已用 Kimi（再失敗 → 轉人工）
+    final_repair_used: bool     # 最後一輪修復（gemini_final）是否已用過（再失敗 → 轉人工）
 
     # ── 死信歸檔（spec v2 D4/§3.6/§7：escalate_human 非阻塞死信，不再 interrupt）──
     failure_class: str          # KILL_* 或 repair_exhausted/topic_provider_unavailable

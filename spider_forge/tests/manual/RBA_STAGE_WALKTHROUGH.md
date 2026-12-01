@@ -46,6 +46,6 @@
 - 產碼材料優先順序：可重播的 Network API JSON／RSS → 精簡 DOM → AXTree 輔助。
 - RBA 本次沒有取得可重播的 JSON 或 RSS body，因此採 `dom`；AXTree 只用來交叉確認文章、日期與主內容語意。
 - 精簡 DOM 保留 tag、class、id、`itemprop`、`datetime` 等 selector 證據，並移除 script、style、svg、iframe、template、事件屬性與 inline style。
-- 四輪 DeepSeek 合計使用 43,235 個輸入 token、3,892 個輸出 token；被採用的
+- （歷史紀錄；DeepSeek 已停用，現改用 Gemini）四輪 DeepSeek 合計使用 43,235 個輸入 token、3,892 個輸出 token；被採用的
   第三輪為 9,529／986。這證明產碼前確定性預檢必須先於 Phase 5，不能靠重抽模型。
 - 本次到正式 fixture gate 即停止；沒有 live sandbox、升版或發布 RBA spider。

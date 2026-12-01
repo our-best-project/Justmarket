@@ -1,8 +1,9 @@
 """Spider Forge 主題判定共用服務。
 
 預設由 Gemini 對「標題＋內文前 50 字」做批次 Structured Output 分類；
-Python 仍負責完整性、交叉欄位、比例門檻與 fail-closed。舊 BGE artifact
-保留為可明確指定的離線回退，不再是預設 production 路徑。
+Python 仍負責完整性、交叉欄位、比例門檻與 fail-closed。離線 embedding artifact
+（訓練預設 intfloat/multilingual-e5-large；舊 BGE 版已停用）保留為可明確指定的
+離線回退，不再是預設 production 路徑。
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ DEFAULT_CONFIG = {
     "gemini_timeout_s": 60.0,
     "artifact": "active.json",
     "advisor": "none",  # none | ollama
-    "ollama_model": "qwen3:4b",
+    "ollama_model": "gemma3:4b",
     "min_relevant_items": 5,
     "min_relevant_ratio": 0.6,
 }
@@ -147,6 +148,24 @@ def load_artifact(name: str, *, require_ready: bool) -> dict:
     return artifact
 
 
+DEFAULT_EMBEDDING_MODEL = "intfloat/multilingual-e5-large"
+E5_QUERY_PREFIX = "query: "
+
+
+def embedding_inputs(texts: list[str], model_name: str) -> list[str]:
+    """依 embedding 模型補上必要前綴；訓練與推論必須走同一函式。
+
+    e5 系列（intfloat/*e5*）官方建議：分類／聚類等對稱任務，兩側都加 ``query: ``。
+    其他模型（含舊 BGE artifact）原樣送出，維持舊 artifact 的推論行為不變。
+    """
+    if "e5" in model_name.rsplit("/", 1)[-1].lower():
+        return [
+            text if text.startswith(E5_QUERY_PREFIX) else E5_QUERY_PREFIX + text
+            for text in texts
+        ]
+    return list(texts)
+
+
 @lru_cache(maxsize=2)
 def _embedding_model(model_name: str):
     from sentence_transformers import SentenceTransformer
@@ -158,7 +177,7 @@ def _embedding_model(model_name: str):
 def _embed_texts(texts: list[str], artifact: dict) -> np.ndarray:
     model = _embedding_model(artifact["embedding_model"])
     vectors = model.encode(
-        texts,
+        embedding_inputs(texts, artifact["embedding_model"]),
         batch_size=16,
         normalize_embeddings=True,
         show_progress_bar=False,
@@ -328,7 +347,7 @@ def classify_with_gemini(
 
 
 def ollama_advisory(
-    items: list[dict], *, model: str = "qwen3:4b", timeout_s: float = 45.0
+    items: list[dict], *, model: str = "gemma3:4b", timeout_s: float = 45.0
 ) -> dict:
     """地端 LLM 只提供 shadow 建議；任何錯誤都回 advisory_error。"""
     rows = [

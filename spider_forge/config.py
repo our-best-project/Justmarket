@@ -26,10 +26,11 @@ MODELS_DIR = DATA_DIR / "models"
 TOPIC_MODELS_DIR = MODELS_DIR
 
 MAX_REPAIRS = 2
-GENERATION_PROVIDER = os.environ.get("SPIDERFORGE_GENERATION_PROVIDER", "deepseek")
-REPAIR_PROVIDER = os.environ.get("SPIDERFORGE_REPAIR_PROVIDER", "deepseek")
+# 可選 provider 見 clients/coder.py 的 PROVIDERS（gemini / gemini_final）。
+GENERATION_PROVIDER = os.environ.get("SPIDERFORGE_GENERATION_PROVIDER", "gemini")
+REPAIR_PROVIDER = os.environ.get("SPIDERFORGE_REPAIR_PROVIDER", "gemini")
 FINAL_REPAIR_PROVIDER = os.environ.get(
-    "SPIDERFORGE_FINAL_REPAIR_PROVIDER", "kimi"
+    "SPIDERFORGE_FINAL_REPAIR_PROVIDER", "gemini_final"
 )
 _SAFE_RUN_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}")
 

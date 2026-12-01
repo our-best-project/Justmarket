@@ -52,9 +52,12 @@ flowchart TD
     M -->|額度用盡或不可修| X
 ```
 
-不可修復的失敗類別不會跑滿兩輪修復。一般產碼與第一輪修復預設使用 DeepSeek，第二輪
-才升級至 Kimi；可用環境變數 `SPIDERFORGE_GENERATION_PROVIDER`、
-`SPIDERFORGE_REPAIR_PROVIDER`、`SPIDERFORGE_FINAL_REPAIR_PROVIDER` 覆寫。
+不可修復的失敗類別不會跑滿兩輪修復。一般產碼與第一輪修復預設使用 Google Gemini
+（provider `gemini`，模型 `gemini-3.5-flash`），第二輪改走最後一輪修復節點
+`repair_code_final`（provider `gemini_final`，模型可用 `SPIDERFORGE_FINAL_CODER_MODEL`
+指定更強的 Gemini 模型）。provider 可用環境變數 `SPIDERFORGE_GENERATION_PROVIDER`、
+`SPIDERFORGE_REPAIR_PROVIDER`、`SPIDERFORGE_FINAL_REPAIR_PROVIDER` 覆寫，僅允許
+`gemini`／`gemini_final`。舊版的 DeepSeek／Kimi 已停用（競賽規定不得使用中國或中資模型）。
 
 產碼維持單次完整輸出，不採兩次生成後組裝。材料過量先由可重現的程式規則處理：
 移除 script/style/svg 等雜訊、裁切 DOM、限制樣本數、排除未選 feed。若跨站測試仍
@@ -177,8 +180,9 @@ uv run python -m pytest -q spider_forge/tests crawler/tests
 - `requirements-test.txt`：在正式依賴上只增加 pytest。
 - `requirements-training.txt`：只有訓練或使用離線主題模型時才安裝的重型套件。
 
-Ollama 不需要 Python SDK。`clients/judge.py` 透過 HTTP 呼叫本機 Ollama；產碼與修碼
-則由 `clients/coder.py` 透過 HTTP 呼叫 DeepSeek／Kimi。若主題設定啟用 Ollama 建議
+Ollama 不需要 Python SDK。`clients/judge.py` 透過 HTTP 呼叫本機 Ollama（預設
+`gemma3:4b`），或在 `SPIDERFORGE_JUDGE_PROVIDER=gemini` 時改呼叫 Gemini Flash-Lite；
+產碼與修碼則由 `clients/coder.py` 透過 Gemini 的 OpenAI 相容端點呼叫 Gemini。若主題設定啟用 Ollama 建議
 功能，`shared/topic.py` 也會直接呼叫其 HTTP API。
 
 ## 執行
@@ -186,11 +190,16 @@ Ollama 不需要 Python SDK。`clients/judge.py` 透過 HTTP 呼叫本機 Ollama
 真實 pipeline 會存取網站並呼叫模型，可能消耗外部 API 額度。請先在 `.env`
 或作業系統環境變數設定：
 
-- `DEEPSEEK_API`：初次產碼與一般修復所需。
-- `KIMI_API`：只有流程真的進入最後一輪 Kimi 修復時才需要。
-- `LLM_API_KEY`：預設 Gemini 主題閘門所需。
+- `LLM_API_KEY`：Gemini 金鑰；產碼、修碼與預設主題閘門共用。
+- `SPIDERFORGE_CODER_MODEL`：選用；一般產碼與修復模型，預設 `gemini-3.5-flash`。
+- `SPIDERFORGE_FINAL_CODER_MODEL`：選用；最後一輪修復模型，預設 `gemini-3.8-flash`（2026-12-01 列表中最新的穩定版）。
+- `SPIDERFORGE_JUDGE_PROVIDER`：選用；`ollama`（預設）或 `gemini`。
 - `OLLAMA_HOST`：選用；預設為 `http://localhost:11434`。
-- `SPIDERFORGE_JUDGE_MODEL`：選用；預設為 `qwen2.5:7b-instruct`。
+- `SPIDERFORGE_JUDGE_MODEL`：選用；Ollama 判斷模型，預設為 `gemma3:4b`（Google）。
+- `SPIDERFORGE_JUDGE_GEMINI_MODEL`：選用；judge 走 Gemini 時的模型，預設 `gemini-3.5-flash-lite`。
+
+Gemini 3 系列無法關閉 thinking，產碼一次可能要數分鐘；單次請求逾時設為 600 秒，
+並保留指數退避重試。
 
 單一網址：
 
@@ -232,8 +241,8 @@ uv run python -m spider_forge.tests.manual.run_one_stage preflight --input spide
 uv run python -m spider_forge.tests.manual.run_one_stage fixture --input spider_forge/runtime/manual/rba/07_preflight.json --output spider_forge/runtime/manual/rba/08_fixture.json
 ```
 
-`recon`、`evidence` 會接觸真實網站，`strategy` 可能使用 Ollama，`generate` 會使用
-DeepSeek；`preflight` 與 `fixture` 是離線檢查。這組逐關工具刻意沒有「一次跑完」模式。
+`recon`、`evidence` 會接觸真實網站，`strategy` 可能使用 Ollama（或 Gemini judge），
+`generate` 會使用 Gemini；`preflight` 與 `fixture` 是離線檢查。這組逐關工具刻意沒有「一次跑完」模式。
 
 選用的離線主題模型訓練需先安裝 `requirements-training.txt`：
 
@@ -242,7 +251,8 @@ uv sync --extra spider-forge --extra worker
 uv run python -m spider_forge train-topic topic_gold.jsonl --output candidate.json
 ```
 
-（訓練用的 scikit-learn 與 sentence-transformers 在 `worker` extra 裡，正式 pipeline 不需要。）
+（訓練用的 scikit-learn 與 sentence-transformers 在 `worker` extra 裡，正式 pipeline 不需要。
+預設 embedding 模型為 `intfloat/multilingual-e5-large`，訓練與推論都會自動加 `query: ` 前綴。）
 
 Docker：
 
@@ -258,8 +268,8 @@ docker compose --profile manual run --rm spider-forge run --url "https://example
 ## 外部服務
 
 - Playwright：網站與網路請求偵查。
-- Ollama：本機策略判斷與診斷，透過 HTTP。
-- DeepSeek／Kimi：程式生成與修復。
+- Ollama（gemma3:4b）：本機策略判斷與診斷，透過 HTTP；可改走 Gemini Flash-Lite。
+- Gemini（Flash 系列）：程式生成與修復。
 - Gemini：預設主題判定；服務不可用時拒絕升版。
 
 現行設計以本 README 為準。這個子系統與正式管線的邊界（為什麼是手動的）

@@ -1,14 +1,19 @@
 """強模型 code client：產 code / 修 code（docs/spec/08 §2）。
 
-DeepSeek 主力；Kimi 作為重試耗盡前的最後一搏（使用者指定的降級邏輯）。
-沿用 llm_MMJSUN/client.py 的 OpenAI 相容 + 指數退避重試範式，但這裡輸出是
+一般產碼與修復走 Gemini Flash（provider ``gemini``）；重試耗盡前的最後一輪修復走
+``gemini_final``（可改指定更強的模型）。兩者都用 Gemini 的 OpenAI 相容端點，
+沿用 llm_MMJSUN/client.py 的 OpenAI 相容 + 指數退避重試範式；輸出是
 「程式碼字串」不是結構化 JSON，所以走純文字 completion（不強制 json_schema）。
 
+Gemini 3 系列無法關閉 thinking，回應較慢、thinking token 也計入輸出上限，
+所以逾時與 max_tokens 都比舊設定寬鬆；temperature 預設不送（Gemini 3 官方建議維持預設值）。
+
 環境變數（皆在 .env）：
-  DEEPSEEK_API    初次產碼與一般修復所需
-  KIMI_API        只有進入最後一輪 Kimi 修復時才需要
-  DEEPSEEK_BASE_URL / DEEPSEEK_MODEL   可覆蓋（預設 https://api.deepseek.com / deepseek-chat）
-  KIMI_BASE_URL / KIMI_MODEL           可覆蓋（預設 https://api.moonshot.cn/v1 / moonshot-v1-32k）
+  LLM_API_KEY                     Gemini 金鑰（與 topic gate 共用）
+  SPIDERFORGE_CODER_MODEL         一般產碼／修復模型（預設 gemini-3.5-flash）
+  SPIDERFORGE_FINAL_CODER_MODEL   最後一輪修復模型（預設 gemini-3.8-flash）
+  SPIDERFORGE_CODER_BASE_URL      選用；覆寫 OpenAI 相容端點
+  SPIDER_FORGE_MAX_COMPLETION_TOKENS  選用；覆寫輸出 token 上限
 """
 
 from __future__ import annotations
@@ -21,7 +26,12 @@ from pathlib import Path
 
 import requests
 
-REQUEST_TIMEOUT = 300   # 產/修 code 可能較久（尤其 code 模型長 prompt 全量重寫）
+GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+DEFAULT_CODER_MODEL = "gemini-3.5-flash"
+DEFAULT_FINAL_CODER_MODEL = "gemini-3.8-flash"
+PROVIDERS = ("gemini", "gemini_final")
+# Gemini 3 thinking 無法關閉，長 prompt 全量重寫常需數分鐘 → 每次請求給 10 分鐘。
+REQUEST_TIMEOUT = 600
 MAX_HTTP_RETRIES = 3
 
 
@@ -46,29 +56,32 @@ class CoderConfig:
     base_url: str
     api_key_env: str
     model: str
-    default_temperature: float   # kimi k2.7-code 強制 =1（模型限制），deepseek 求穩定用 0
+    default_temperature: float | None   # None = 不送 temperature，用模型預設
+    default_max_tokens: int             # 含 thinking token
 
 
 def _cfg(provider: str) -> CoderConfig:
     p = provider.lower()
-    if p == "deepseek":
+    base_url = os.getenv("SPIDERFORGE_CODER_BASE_URL", GEMINI_OPENAI_BASE_URL)
+    if p == "gemini":
         return CoderConfig(
-            "deepseek",
-            os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-            "DEEPSEEK_API",
-            os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
-            0.0,
+            "gemini",
+            base_url,
+            "LLM_API_KEY",
+            os.getenv("SPIDERFORGE_CODER_MODEL", DEFAULT_CODER_MODEL),
+            None,
+            16000,
         )
-    if p == "kimi":
+    if p == "gemini_final":
         return CoderConfig(
-            "kimi",
-            os.getenv("KIMI_BASE_URL", "https://api.moonshot.ai/v1"),
-            "KIMI_API",
-            # 最後一搏要「能交件」而非極致品質 → 用 highspeed（更快、較不會讀取逾時）
-            os.getenv("KIMI_MODEL", "kimi-k2.7-code-highspeed"),
-            1.0,  # k2.7-code 系列只接受 temperature=1
+            "gemini_final",
+            base_url,
+            "LLM_API_KEY",
+            os.getenv("SPIDERFORGE_FINAL_CODER_MODEL", DEFAULT_FINAL_CODER_MODEL),
+            None,
+            24000,
         )
-    raise ValueError(f"未知 provider：{provider}")
+    raise ValueError(f"未知 provider：{provider}（僅允許 {', '.join(PROVIDERS)}）")
 
 
 def _load_env() -> None:
@@ -89,7 +102,7 @@ def complete(
     prompt: str,
     *,
     system: str = "",
-    provider: str = "deepseek",
+    provider: str = "gemini",
     temperature: float | None = None,
     timeout_s: int = REQUEST_TIMEOUT,
 ) -> str:
@@ -100,9 +113,8 @@ def complete(
     if not key:
         raise CoderError(f"{cfg.name} 金鑰缺漏（env {cfg.api_key_env}）")
     temp = cfg.default_temperature if temperature is None else temperature
-    default_max_tokens = "8000" if cfg.name == "kimi" else "5000"
     max_tokens = int(
-        os.getenv("SPIDER_FORGE_MAX_COMPLETION_TOKENS", default_max_tokens)
+        os.getenv("SPIDER_FORGE_MAX_COMPLETION_TOKENS", str(cfg.default_max_tokens))
     )
 
     messages = ([{"role": "system", "content": system}] if system else []) + [
@@ -116,7 +128,7 @@ def complete(
                 headers={"Authorization": f"Bearer {key}"},
                 json={
                     "model": cfg.model,
-                    "temperature": temp,
+                    **({} if temp is None else {"temperature": temp}),
                     "max_tokens": max_tokens,
                     "messages": messages,
                 },
@@ -136,10 +148,13 @@ def complete(
                 raise CoderError(
                     f"{cfg.name} 輸出達 {max_tokens} token 上限，拒收截斷程式碼"
                 )
-            return choice["message"]["content"]
+            content = (choice.get("message") or {}).get("content") or ""
+            if not content.strip():
+                raise CoderError(f"{cfg.name} 回傳空白內容")
+            return content
         except requests.HTTPError as e:
             status = e.response.status_code if e.response is not None else 0
-            if status not in (429, 500, 502, 503) or attempt == MAX_HTTP_RETRIES:
+            if status not in (429, 500, 502, 503, 504) or attempt == MAX_HTTP_RETRIES:
                 body = e.response.text[:300] if e.response is not None else ""
                 raise CoderError(f"{cfg.name} HTTP {status}: {body}") from e
             time.sleep(delay)

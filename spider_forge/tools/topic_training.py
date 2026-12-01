@@ -18,11 +18,13 @@ from sklearn.linear_model import LogisticRegression
 
 from ..shared.topic import (
     ARTIFACT_SCHEMA,
+    DEFAULT_EMBEDDING_MODEL,
     FEATURE_VERSION,
     LABELS,
     MODEL_DIR,
     TAXONOMY_VERSION,
     _embedding_model,
+    embedding_inputs,
     feature_text,
     finalize_artifact,
 )
@@ -157,7 +159,7 @@ def train_artifact(
     model = _embedding_model(embedding_model)
     vectors = np.asarray(
         model.encode(
-            texts,
+            embedding_inputs(texts, embedding_model),
             batch_size=16,
             normalize_embeddings=True,
             show_progress_bar=True,
@@ -265,7 +267,7 @@ def train_topic_artifact(
     gold_jsonl: Path,
     *,
     output: str = "candidate.json",
-    model: str = "BAAI/bge-m3",
+    model: str = DEFAULT_EMBEDDING_MODEL,
     min_precision: float = 0.95,
     min_npv: float = 0.95,
     min_calibration_count: int = 10,
